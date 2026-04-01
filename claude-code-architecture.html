@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude Code — 系统架构图</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --accent2: #79c0ff;
+      --green: #3fb950;
+      --orange: #f78166;
+      --purple: #bc8cff;
+      --yellow: #d29922;
+      --teal: #39d353;
+      --pink: #ff7b72;
+      --layer1: #1f6feb;
+      --layer2: #388bfd;
+      --layer3: #58a6ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, 'Segoe UI', sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header .logo {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+
+    header .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    header .badge {
+      margin-left: auto;
+      background: #1f6feb22;
+      border: 1px solid var(--accent);
+      color: var(--accent2);
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 16px 32px 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .tab {
+      padding: 8px 20px;
+      font-size: 14px;
+      color: var(--muted);
+      cursor: pointer;
+      border-radius: 6px 6px 0 0;
+      border: 1px solid transparent;
+      border-bottom: none;
+      transition: all 0.15s;
+    }
+
+    .tab:hover { color: var(--text); background: var(--surface2); }
+
+    .tab.active {
+      color: var(--text);
+      background: var(--bg);
+      border-color: var(--border);
+      border-bottom-color: var(--bg);
+    }
+
+    .page { display: none; padding: 32px; }
+    .page.active { display: block; }
+
+    /* ===== OVERVIEW PAGE ===== */
+    .arch-canvas {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .arch-row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 16px;
+      align-items: stretch;
+    }
+
+    .layer-label {
+      writing-mode: vertical-lr;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      width: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .layer-content {
+      flex: 1;
+      display: flex;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      align-items: stretch;
+    }
+
+    .layer-entry { background: #1f6feb11; border-color: #1f6feb44; }
+    .layer-core   { background: #bc8cff11; border-color: #bc8cff44; }
+    .layer-service{ background: #3fb95011; border-color: #3fb95044; }
+    .layer-infra  { background: #f7816611; border-color: #f7816644; }
+
+    .module {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex: 1;
+      min-width: 140px;
+      position: relative;
+    }
+
+    .module:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(88,166,255,0.15);
+    }
+
+    .module.selected {
+      border-color: var(--accent);
+      background: #1f6feb1a;
+    }
+
+    .module-icon { font-size: 20px; margin-bottom: 6px; }
+    .module-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .module-file { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: monospace; }
+    .module-tag  {
+      position: absolute;
+      top: 8px; right: 8px;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .tag-entry   { background: #1f6feb33; color: var(--accent2); }
+    .tag-core    { background: #bc8cff33; color: var(--purple); }
+    .tag-svc     { background: #3fb95033; color: var(--teal); }
+    .tag-infra   { background: #f7816633; color: var(--orange); }
+    .tag-ui      { background: #d2992233; color: var(--yellow); }
+
+    .detail-panel {
+      margin-top: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      display: none;
+    }
+
+    .detail-panel.visible { display: block; }
+
+    .detail-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .detail-icon { font-size: 32px; }
+    .detail-name { font-size: 20px; font-weight: 700; }
+    .detail-file { font-size: 13px; color: var(--muted); font-family: monospace; }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .detail-section h4 {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .detail-section ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .detail-section li {
+      font-size: 13px;
+      color: var(--text);
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .detail-section li::before {
+      content: '→';
+      color: var(--accent);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    code {
+      font-family: 'SF Mono', Consolas, monospace;
+      font-size: 12px;
+      background: var(--surface2);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--accent2);
+    }
+
+    /* ===== FLOW PAGE ===== */
+    .flow-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .flow-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+    }
+
+    .flow-card h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flow-steps {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .flow-step {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 10px 0;
+      position: relative;
+    }
+
+    .flow-step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 15px;
+      top: 36px;
+      bottom: 0;
+      width: 2px;
+      background: var(--border);
+    }
+
+    .step-num {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      z-index: 1;
+    }
+
+    .step-repl   { background: #1f6feb33; color: var(--accent2); border: 1px solid #1f6feb66; }
+    .step-sdk    { background: #bc8cff33; color: var(--purple); border: 1px solid #bc8cff66; }
+    .step-coord  { background: #3fb95033; color: var(--teal); border: 1px solid #3fb95066; }
+    .step-bridge { background: #f7816633; color: var(--orange); border: 1px solid #f7816666; }
+
+    .step-body { flex: 1; }
+    .step-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .step-desc  { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+
+    /* ===== TOOLS PAGE ===== */
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .tool-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .tool-group h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tool-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tool-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text);
+      padding: 4px 0;
+    }
+
+    .tool-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-rw   { background: var(--orange); }
+    .dot-ro   { background: var(--green); }
+    .dot-net  { background: var(--accent); }
+    .dot-sys  { background: var(--purple); }
+    .dot-agent{ background: var(--yellow); }
+
+    .tool-flag {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--muted);
+      background: var(--surface2);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    /* ===== DATA STRUCTS PAGE ===== */
+    .structs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 20px;
+    }
+
+    .struct-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .struct-card h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: var(--accent2);
+      font-family: monospace;
+    }
+
+    .struct-fields {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .struct-field {
+      font-size: 12px;
+      font-family: monospace;
+      color: var(--muted);
+      padding: 3px 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      border-left: 2px solid var(--border);
+    }
+
+    .struct-field .fname { color: var(--text); }
+    .struct-field .ftype { color: var(--purple); }
+    .struct-field .fcomment { color: var(--muted); opacity: 0.7; font-style: italic; }
+
+    /* ===== MCP PAGE ===== */
+    .mcp-layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      gap: 24px;
+    }
+
+    .mcp-transports {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .transport-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .transport-card h4 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .transport-card p  { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+    .mcp-right {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mcp-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .mcp-section h3 { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+
+    .config-scope-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .scope-badge {
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+    }
+
+    /* ===== COMPACT PAGE ===== */
+    .compact-diagram {
+      max-width: 700px;
+      margin: 0 auto;
+    }
+
+    .compact-strategy {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 16px;
+    }
+
+    .compact-strategy .cs-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    .compact-strategy h3 { font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .compact-strategy p  { font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .compact-strategy .cs-file { font-size: 11px; color: var(--accent); font-family: monospace; margin-top: 6px; }
+
+    /* general helpers */
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title span { color: var(--accent); }
+
+    .info-bar {
+      background: #1f6feb11;
+      border: 1px solid #1f6feb33;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .arrow-down {
+      text-align: center;
+      color: var(--muted);
+      font-size: 18px;
+      margin: 4px 0;
+    }
+
+    svg.arch-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⬛ Claude Code</div>
+  <div class="subtitle">系统架构图 · TypeScript + Bun · ~1900 files</div>
+  <div class="badge">Source Map Leak · 2026-03-31</div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('overview')">总览架构</div>
+  <div class="tab" onclick="switchTab('flow')">数据流</div>
+  <div class="tab" onclick="switchTab('tools')">工具系统</div>
+  <div class="tab" onclick="switchTab('structs')">核心数据结构</div>
+  <div class="tab" onclick="switchTab('mcp')">MCP 集成</div>
+  <div class="tab" onclick="switchTab('compact')">上下文压缩</div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 1: OVERVIEW                                             -->
+<!-- ============================================================ -->
+<div id="page-overview" class="page active">
+  <div class="info-bar">
+    💡 点击任意模块查看详情。四层架构：入口层 → 核心层 → 服务层 → 基础设施层
+  </div>
+
+  <div class="arch-canvas">
+
+    <!-- Layer 0: Entry -->
+    <div class="arch-row">
+      <div class="layer-label">入口层</div>
+      <div class="layer-content layer-entry">
+        <div class="module" onclick="showDetail('main')">
+          <div class="module-tag tag-entry">ENTRY</div>
+          <div class="module-icon">🚀</div>
+          <div class="module-name">main.tsx</div>
+          <div class="module-file">src/main.tsx · 4684L</div>
+        </div>
+        <div class="module" onclick="showDetail('replLauncher')">
+          <div class="module-tag tag-ui">UI</div>
+          <div class="module-icon">🖥️</div>
+          <div class="module-name">replLauncher</div>
+          <div class="module-file">src/replLauncher.tsx</div>
+        </div>
+        <div class="module" onclick="showDetail('queryEngine')">
+          <div class="module-tag tag-entry">SDK</div>
+          <div class="module-icon">📡</div>
+          <div class="module-name">QueryEngine</div>
+          <div class="module-file">src/QueryEngine.ts · 1296L</div>
+        </div>
+        <div class="module" onclick="showDetail('init')">
+          <div class="module-tag tag-entry">INIT</div>
+          <div class="module-icon">⚙️</div>
+          <div class="module-name">init.ts</div>
+          <div class="module-file">src/entrypoints/init.ts</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Layer 1: Core -->
+    <div class="arch-row">
+      <div class="layer-label">核心层</div>
+      <div class="layer-content layer-core">
+        <div class="module" onclick="showDetail('query')">
+          <div class="module-tag tag-core">CORE</div>
+          <div class="module-icon">♾️</div>
+          <div class="module-name">query.ts</div>
+          <div class="module-file">Agent Loop · 1730L</div>
+        </div>
+        <div class="module" onclick="showDetail('toolOrc')">
+          <div class="module-tag tag-core">CORE</div>
+          <div class="module-icon">🎛️</div>
+          <div class="module-name">toolOrchestration</div>
+          <div class="module-file">runTools / partitionCalls</div>
+        </div>
+        <div class="module" onclick="showDetail('toolTs')">
+          <div class="module-tag tag-core">TYPES</div>
+          <div class="module-icon">📐</div>
+          <div class="module-name">Tool.ts</div>
+          <div class="module-file">ToolUseContext · Types</div>
+        </div>
+        <div class="module" onclick="showDetail('commands')">
+          <div class="module-tag tag-core">CORE</div>
+          <div class="module-icon">⌨️</div>
+          <div class="module-name">commands.ts</div>
+          <div class="module-file">~50 slash commands</div>
+        </div>
+        <div class="module" onclick="showDetail('tools')">
+          <div class="module-tag tag-core">CORE</div>
+          <div class="module-icon">🧰</div>
+          <div class="module-name">tools.ts</div>
+          <div class="module-file">30+ tool registry</div>
+        </div>
+        <div class="module" onclick="showDetail('context')">
+          <div class="module-tag tag-core">CORE</div>
+          <div class="module-icon">📋</div>
+          <div class="module-name">context.ts</div>
+          <div class="module-file">System/User Context</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Layer 2: Services -->
+    <div class="arch-row">
+      <div class="layer-label">服务层</div>
+      <div class="layer-content layer-service">
+        <div class="module" onclick="showDetail('claude')">
+          <div class="module-tag tag-svc">API</div>
+          <div class="module-icon">🤖</div>
+          <div class="module-name">claude.ts</div>
+          <div class="module-file">Anthropic SDK · 3420L</div>
+        </div>
+        <div class="module" onclick="showDetail('mcp')">
+          <div class="module-tag tag-svc">MCP</div>
+          <div class="module-icon">🔌</div>
+          <div class="module-name">MCP Client</div>
+          <div class="module-file">stdio/SSE/HTTP/WS</div>
+        </div>
+        <div class="module" onclick="showDetail('compact')">
+          <div class="module-tag tag-svc">SVC</div>
+          <div class="module-icon">🗜️</div>
+          <div class="module-name">Compact</div>
+          <div class="module-file">5 compression strategies</div>
+        </div>
+        <div class="module" onclick="showDetail('coordinator')">
+          <div class="module-tag tag-svc">MODE</div>
+          <div class="module-icon">🧑‍✈️</div>
+          <div class="module-name">Coordinator</div>
+          <div class="module-file">Multi-Agent orchestration</div>
+        </div>
+        <div class="module" onclick="showDetail('bridge')">
+          <div class="module-tag tag-svc">BRIDGE</div>
+          <div class="module-icon">🌉</div>
+          <div class="module-name">Bridge</div>
+          <div class="module-file">claude.ai ↔ local CLI</div>
+        </div>
+        <div class="module" onclick="showDetail('skills')">
+          <div class="module-tag tag-svc">SVC</div>
+          <div class="module-icon">💡</div>
+          <div class="module-name">Skills</div>
+          <div class="module-file">10+ bundled skills</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Layer 3: Infra / State -->
+    <div class="arch-row">
+      <div class="layer-label">基础层</div>
+      <div class="layer-content layer-infra">
+        <div class="module" onclick="showDetail('appState')">
+          <div class="module-tag tag-ui">REACT</div>
+          <div class="module-icon">⚛️</div>
+          <div class="module-name">AppState</div>
+          <div class="module-file">React Context / UI State</div>
+        </div>
+        <div class="module" onclick="showDetail('bootstrap')">
+          <div class="module-tag tag-infra">GLOBAL</div>
+          <div class="module-icon">🌐</div>
+          <div class="module-name">bootstrap/state</div>
+          <div class="module-file">Process-level singleton</div>
+        </div>
+        <div class="module" onclick="showDetail('permissions')">
+          <div class="module-tag tag-infra">SEC</div>
+          <div class="module-icon">🔐</div>
+          <div class="module-name">Permissions</div>
+          <div class="module-file">allow/deny/ask rules</div>
+        </div>
+        <div class="module" onclick="showDetail('plugins')">
+          <div class="module-tag tag-infra">EXT</div>
+          <div class="module-icon">🔧</div>
+          <div class="module-name">Plugins</div>
+          <div class="module-file">User-toggleable features</div>
+        </div>
+        <div class="module" onclick="showDetail('telemetry')">
+          <div class="module-tag tag-infra">OBS</div>
+          <div class="module-icon">📊</div>
+          <div class="module-name">Telemetry</div>
+          <div class="module-file">OpenTelemetry (lazy)</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /arch-canvas -->
+
+  <div id="detail-panel" class="detail-panel">
+    <div class="detail-header">
+      <div class="detail-icon" id="d-icon"></div>
+      <div>
+        <div class="detail-name" id="d-name"></div>
+        <div class="detail-file" id="d-file"></div>
+      </div>
+    </div>
+    <p id="d-desc" style="font-size:14px;line-height:1.7;color:var(--muted);"></p>
+    <div class="detail-grid">
+      <div class="detail-section">
+        <h4>核心职责</h4>
+        <ul id="d-resp"></ul>
+      </div>
+      <div class="detail-section">
+        <h4>关键接口 / 依赖</h4>
+        <ul id="d-api"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 2: DATA FLOW                                            -->
+<!-- ============================================================ -->
+<div id="page-flow" class="page">
+  <div class="section-title">🔄 <span>四大数据流路径</span></div>
+  <div class="flow-container">
+
+    <!-- REPL -->
+    <div class="flow-card">
+      <h3>🖥️ REPL 交互模式</h3>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-num step-repl">1</div>
+          <div class="step-body">
+            <div class="step-title">用户输入</div>
+            <div class="step-desc"><code>main.tsx</code> 解析 CLI 参数，初始化 <code>launchRepl()</code></div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-repl">2</div>
+          <div class="step-body">
+            <div class="step-title">React/Ink 渲染</div>
+            <div class="step-desc"><code>replLauncher.tsx</code> 懒加载 <code>&lt;App&gt;&lt;REPL/&gt;</code>，AppState 提供 UI 状态</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-repl">3</div>
+          <div class="step-body">
+            <div class="step-title">进入 query loop</div>
+            <div class="step-desc"><code>query.ts</code> 的 <code>queryLoop()</code> while 循环开始</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-repl">4</div>
+          <div class="step-body">
+            <div class="step-title">LLM 流式调用</div>
+            <div class="step-desc"><code>claude.ts</code> → <code>streamQuery()</code>，处理 beta 头 / 提示缓存</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-repl">5</div>
+          <div class="step-body">
+            <div class="step-title">工具编排</div>
+            <div class="step-desc"><code>toolOrchestration.ts</code> 分批执行：只读工具并发（max 10）/ 写工具串行</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-repl">6</div>
+          <div class="step-body">
+            <div class="step-title">终止或继续</div>
+            <div class="step-desc">检查 maxTurns / taskBudget / stop_reason，满足条件发出 <code>Terminal</code> 事件退出</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SDK -->
+    <div class="flow-card">
+      <h3>📡 SDK 无头模式</h3>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-num step-sdk">1</div>
+          <div class="step-body">
+            <div class="step-title">程序化调用</div>
+            <div class="step-desc"><code>QueryEngine.submitMessage()</code> AsyncGenerator 接口</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-sdk">2</div>
+          <div class="step-body">
+            <div class="step-title">配置注入</div>
+            <div class="step-desc"><code>QueryEngineConfig</code>：tools、commands、mcpClients、maxBudgetUsd、jsonSchema</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-sdk">3</div>
+          <div class="step-body">
+            <div class="step-title">共享 query loop</div>
+            <div class="step-desc">调用同一个 <code>query.ts</code>，通过 <code>ToolUseContext</code> 回调区分模式</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-sdk">4</div>
+          <div class="step-body">
+            <div class="step-title">权限追踪</div>
+            <div class="step-desc">包装 <code>canUseTool</code>，追踪拒绝次数并上报 SDKResultMessage</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-sdk">5</div>
+          <div class="step-body">
+            <div class="step-title">结果输出</div>
+            <div class="step-desc">yield <code>SDKMessage</code>（用户/助手消息 + 工具调用结果）给调用方</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Coordinator -->
+    <div class="flow-card">
+      <h3>🧑‍✈️ Coordinator 多 Agent 模式</h3>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-num step-coord">1</div>
+          <div class="step-body">
+            <div class="step-title">环境变量激活</div>
+            <div class="step-desc"><code>CLAUDE_CODE_COORDINATOR_MODE=1</code> + feature flag <code>COORDINATOR_MODE</code></div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-coord">2</div>
+          <div class="step-body">
+            <div class="step-title">四阶段 SystemPrompt</div>
+            <div class="step-desc">Research → Synthesis → Implementation → Verification</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-coord">3</div>
+          <div class="step-body">
+            <div class="step-title">派发 Worker 任务</div>
+            <div class="step-desc"><code>AgentTool</code> 递归调用 <code>query.ts</code>（独立消息历史，chainId 追踪）</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-coord">4</div>
+          <div class="step-body">
+            <div class="step-title">Worker 结果回传</div>
+            <div class="step-desc">XML <code>&lt;task-notification&gt;</code> 注入 user-role 消息</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-coord">5</div>
+          <div class="step-body">
+            <div class="step-title">Coordinator 汇总</div>
+            <div class="step-desc">聚合所有 Worker 结果，进入 Verification 阶段生成最终答案</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bridge -->
+    <div class="flow-card">
+      <h3>🌉 Remote Control / Bridge 模式</h3>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="step-num step-bridge">1</div>
+          <div class="step-body">
+            <div class="step-title">bridgeMain 初始化</div>
+            <div class="step-desc">多会话管理器，3种 spawn 模式（single/worktree/same-dir），读取 <code>WorkSecret</code></div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-bridge">2</div>
+          <div class="step-body">
+            <div class="step-title">后端 API 轮询</div>
+            <div class="step-desc">指数退避：初始 2s → 最大 120s → 超时 600s</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-bridge">3</div>
+          <div class="step-body">
+            <div class="step-title">replBridge WebSocket</div>
+            <div class="step-desc">REPL ↔ claude.ai 双向通道，<code>ReplBridgeHandle</code> 管理消息收发</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-bridge">4</div>
+          <div class="step-body">
+            <div class="step-title">本地会话执行</div>
+            <div class="step-desc"><code>sessionRunner.ts</code> 启动本地 CLI 进程，执行 query loop</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="step-num step-bridge">5</div>
+          <div class="step-body">
+            <div class="step-title">结果回传 claude.ai</div>
+            <div class="step-desc">权限决策由 web UI 发送 server control request，本地 CLI 响应</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /flow-container -->
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 3: TOOLS                                                -->
+<!-- ============================================================ -->
+<div id="page-tools" class="page">
+  <div class="section-title">🧰 <span>工具系统全景</span></div>
+  <div class="info-bar">
+    🟢 只读工具（并发执行）&nbsp;&nbsp;🟠 写入工具（串行执行）&nbsp;&nbsp;🔵 网络工具&nbsp;&nbsp;🟣 系统工具&nbsp;&nbsp;🟡 Agent 工具&nbsp;&nbsp;
+    <span style="margin-left:12px;font-family:monospace;font-size:11px;">DCE = Dead Code Elimination（编译时 feature flag 移除）</span>
+  </div>
+  <div class="tools-grid">
+
+    <div class="tool-group">
+      <h3>📂 文件系统工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-ro"></div>FileReadTool — 读取文件内容</div>
+        <div class="tool-item"><div class="tool-dot dot-rw"></div>FileEditTool — 精确字符串替换</div>
+        <div class="tool-item"><div class="tool-dot dot-rw"></div>FileWriteTool — 创建/覆盖文件</div>
+        <div class="tool-item"><div class="tool-dot dot-ro"></div>GlobTool — 模式匹配搜索文件</div>
+        <div class="tool-item"><div class="tool-dot dot-ro"></div>GrepTool — 内容搜索（ripgrep）</div>
+        <div class="tool-item"><div class="tool-dot dot-ro"></div>LSTool — 列出目录内容</div>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <h3>💻 Shell 执行工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-rw"></div>BashTool — 执行 shell 命令</div>
+        <div class="tool-item"><div class="tool-dot dot-rw"></div>ComputerTool — 鼠标/键盘模拟</div>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <h3>🌐 网络工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-net"></div>WebFetchTool — HTTP 请求/网页抓取</div>
+        <div class="tool-item"><div class="tool-dot dot-net"></div>WebSearchTool — 网络搜索</div>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <h3>🤖 Agent 工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>AgentTool — 递归子 Agent（独立历史）</div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>SkillTool — 执行 bundled skills<span class="tool-flag">bundled</span></div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>MCPTool — 适配外部 MCP 工具</div>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <h3>📋 任务管理工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-sys"></div>TaskCreateTool — 创建任务</div>
+        <div class="tool-item"><div class="tool-dot dot-sys"></div>TaskUpdateTool — 更新任务状态</div>
+        <div class="tool-item"><div class="tool-dot dot-sys"></div>TaskListTool — 列出任务</div>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <h3>👥 团队协作工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>TeamCreateTool — 创建 Agent 团队</div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>TeamDeleteTool — 解散团队</div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>SendMessageTool — 团队消息通信</div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>ScheduleCronTool — 定时任务<span class="tool-flag">AGENT_TRIGGERS</span></div>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <h3>🔬 开发辅助工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-ro"></div>LSPTool — Language Server Protocol 集成</div>
+        <div class="tool-item"><div class="tool-dot dot-ro"></div>DiagnosticsResultTool — 诊断结果读取</div>
+        <div class="tool-item"><div class="tool-dot dot-rw"></div>NotebookReadTool — Jupyter notebook 读取</div>
+        <div class="tool-item"><div class="tool-dot dot-rw"></div>NotebookEditTool — Jupyter notebook 编辑</div>
+      </div>
+    </div>
+
+    <div class="tool-group">
+      <h3>🚧 Feature-Gated 工具</h3>
+      <div class="tool-list">
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>VoiceTool<span class="tool-flag">VOICE_MODE</span></div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>KairosTool<span class="tool-flag">KAIROS</span></div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>SpeculationTool<span class="tool-flag">SPECULATION</span></div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>BridgeTool<span class="tool-flag">BRIDGE_MODE</span></div>
+        <div class="tool-item"><div class="tool-dot dot-agent"></div>RemoteAgentTool<span class="tool-flag">AGENT_TRIGGERS_REMOTE</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="margin-top:24px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;">
+    <h3 style="font-size:15px;font-weight:700;margin-bottom:12px;">⚙️ 工具编排策略</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;font-size:13px;color:var(--muted);line-height:1.7;">
+      <div>
+        <strong style="color:var(--text);">partitionToolCalls() 分批逻辑</strong><br/>
+        将连续的只读工具归并为一批（并发），遇到写入工具立即开新批（串行）。
+        例：[Read, Read, Write, Read] → <code>[Read+Read], [Write], [Read]</code>
+      </div>
+      <div>
+        <strong style="color:var(--text);">并发限制</strong><br/>
+        环境变量 <code>CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY</code>，默认 <strong style="color:var(--accent);">10</strong>。
+        超出限制的工具调用进入下一批执行，防止文件锁冲突。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 4: DATA STRUCTURES                                      -->
+<!-- ============================================================ -->
+<div id="page-structs" class="page">
+  <div class="section-title">📐 <span>核心数据结构</span></div>
+  <div class="structs-grid">
+
+    <div class="struct-card">
+      <h3>QueryParams</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">messages</span>: <span class="ftype">MessageParam[]</span></div>
+        <div class="struct-field"><span class="fname">systemPrompt</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">userContext</span>: <span class="ftype">string | undefined</span></div>
+        <div class="struct-field"><span class="fname">canUseTool</span>: <span class="ftype">(tool, ctx) => Promise&lt;boolean&gt;</span></div>
+        <div class="struct-field"><span class="fname">toolUseContext</span>: <span class="ftype">ToolUseContext</span></div>
+        <div class="struct-field"><span class="fname">maxTurns</span>: <span class="ftype">number</span></div>
+        <div class="struct-field"><span class="fname">taskBudget</span>: <span class="ftype">TaskBudget | undefined</span></div>
+        <div class="struct-field"><span class="fname">tools</span>: <span class="ftype">Tool[]</span></div>
+      </div>
+    </div>
+
+    <div class="struct-card">
+      <h3>ToolUseContext</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">options</span>: <span class="ftype">ClaudeOptions</span></div>
+        <div class="struct-field"><span class="fname">abortController</span>: <span class="ftype">AbortController</span></div>
+        <div class="struct-field"><span class="fname">readFileState</span>: <span class="ftype">ReadFileState</span></div>
+        <div class="struct-field"><span class="fname">getAppState</span>: <span class="ftype">() => AppState</span></div>
+        <div class="struct-field"><span class="fname">setAppState</span>: <span class="ftype">(s: Partial&lt;AppState&gt;) => void</span></div>
+        <div class="struct-field"><span class="fname">setToolJSX</span>: <span class="ftype">(jsx: ReactNode) => void</span></div>
+        <div class="struct-field"><span class="fname">agentId</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">queryTracking</span>: <span class="ftype">QueryChainTracking</span></div>
+        <div class="struct-field"><span class="fname">messages</span>: <span class="ftype">MessageParam[]</span></div>
+      </div>
+    </div>
+
+    <div class="struct-card">
+      <h3>QueryChainTracking</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">chainId</span>: <span class="ftype">string</span> <span class="fcomment">// 顶层会话 ID</span></div>
+        <div class="struct-field"><span class="fname">depth</span>: <span class="ftype">number</span> <span class="fcomment">// 递归嵌套深度</span></div>
+      </div>
+      <div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.5;">
+        每次 AgentTool 递归调用 query.ts 时 depth+1，用于追踪多层 Agent 调用链，防止无限递归并辅助 Telemetry 归因。
+      </div>
+    </div>
+
+    <div class="struct-card">
+      <h3>AppState（React Store）</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">settings</span>: <span class="ftype">Settings</span></div>
+        <div class="struct-field"><span class="fname">mainLoopModel</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">toolPermissionContext</span>: <span class="ftype">ToolPermissionContext</span></div>
+        <div class="struct-field"><span class="fname">kairosEnabled</span>: <span class="ftype">boolean</span></div>
+        <div class="struct-field"><span class="fname">speculationState</span>: <span class="ftype">SpeculationState</span></div>
+        <div class="struct-field"><span class="fname">coordinatorTaskIndex</span>: <span class="ftype">number</span></div>
+        <div class="struct-field"><span class="fname">expandedView</span>: <span class="ftype">boolean</span></div>
+        <div class="struct-field"><span class="fname">completionBoundary</span>: <span class="ftype">CompletionBoundary</span></div>
+      </div>
+    </div>
+
+    <div class="struct-card">
+      <h3>SpeculationState</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">status</span>: <span class="ftype">'idle' | 'active'</span></div>
+        <div class="struct-field"><span class="fname">abort</span>: <span class="ftype">AbortController | null</span></div>
+        <div class="struct-field"><span class="fname">messagesRef</span>: <span class="ftype">Ref&lt;MessageParam[]&gt;</span></div>
+        <div class="struct-field"><span class="fname">writtenPathsRef</span>: <span class="ftype">Ref&lt;Set&lt;string&gt;&gt;</span></div>
+      </div>
+      <div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.5;">
+        预测执行状态管理：在用户输入完成前预先执行只读操作，提升响应速度。
+      </div>
+    </div>
+
+    <div class="struct-card">
+      <h3>QueryEngineConfig</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">cwd</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">tools</span>: <span class="ftype">Tool[]</span></div>
+        <div class="struct-field"><span class="fname">commands</span>: <span class="ftype">Command[]</span></div>
+        <div class="struct-field"><span class="fname">mcpClients</span>: <span class="ftype">McpClient[]</span></div>
+        <div class="struct-field"><span class="fname">agents</span>: <span class="ftype">Agent[]</span></div>
+        <div class="struct-field"><span class="fname">maxTurns</span>: <span class="ftype">number</span></div>
+        <div class="struct-field"><span class="fname">maxBudgetUsd</span>: <span class="ftype">number</span></div>
+        <div class="struct-field"><span class="fname">taskBudget</span>: <span class="ftype">TaskBudget</span></div>
+        <div class="struct-field"><span class="fname">jsonSchema</span>: <span class="ftype">JSONSchema | undefined</span></div>
+      </div>
+    </div>
+
+    <div class="struct-card">
+      <h3>ToolPermissionContext</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">mode</span>: <span class="ftype">'default' | 'bypass' | 'plan' | 'auto'</span></div>
+        <div class="struct-field"><span class="fname">alwaysAllowRules</span>: <span class="ftype">PermissionRule[]</span></div>
+        <div class="struct-field"><span class="fname">alwaysDenyRules</span>: <span class="ftype">PermissionRule[]</span></div>
+        <div class="struct-field"><span class="fname">alwaysAskRules</span>: <span class="ftype">PermissionRule[]</span></div>
+      </div>
+    </div>
+
+    <div class="struct-card">
+      <h3>BridgeConfig</h3>
+      <div class="struct-fields">
+        <div class="struct-field"><span class="fname">dir</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">machineName</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">branch</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">maxSessions</span>: <span class="ftype">number</span></div>
+        <div class="struct-field"><span class="fname">spawnMode</span>: <span class="ftype">'single-session' | 'worktree' | 'same-dir'</span></div>
+        <div class="struct-field"><span class="fname">bridgeId</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">apiBaseUrl</span>: <span class="ftype">string</span></div>
+        <div class="struct-field"><span class="fname">sessionIngressUrl</span>: <span class="ftype">string</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 5: MCP                                                  -->
+<!-- ============================================================ -->
+<div id="page-mcp" class="page">
+  <div class="section-title">🔌 <span>MCP 集成架构</span></div>
+  <div class="mcp-layout">
+    <div class="mcp-transports">
+      <h3 style="font-size:14px;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.5px;">传输协议</h3>
+      <div class="transport-card">
+        <h4>📦 stdio</h4>
+        <p>子进程通信，最常见。本地 MCP Server 通过 stdin/stdout 与 Claude Code 通信。</p>
+      </div>
+      <div class="transport-card">
+        <h4>🔗 SSE / sse-ide</h4>
+        <p>Server-Sent Events，适合远程 MCP Server。sse-ide 是 IDE 特有变体。</p>
+      </div>
+      <div class="transport-card">
+        <h4>🌐 HTTP</h4>
+        <p>标准 HTTP 请求/响应，适合无状态 MCP Server。</p>
+      </div>
+      <div class="transport-card">
+        <h4>🔄 WebSocket</h4>
+        <p>双向实时通信，适合需要低延迟交互的 MCP Server。</p>
+      </div>
+      <div class="transport-card">
+        <h4>⚙️ SDK (in-process)</h4>
+        <p>进程内 MCP Server，通过 <code>createSdkMcpServer()</code> 创建，零延迟。</p>
+      </div>
+    </div>
+
+    <div class="mcp-right">
+      <div class="mcp-section">
+        <h3>配置作用域（优先级从高到低）</h3>
+        <div class="config-scope-list">
+          <span class="scope-badge" style="border-color:#f78166;color:#f78166;">managed (企业)</span>
+          <span class="scope-badge" style="border-color:#d29922;color:#d29922;">enterprise</span>
+          <span class="scope-badge" style="border-color:#bc8cff;color:#bc8cff;">claudeai (claude.ai)</span>
+          <span class="scope-badge" style="border-color:#58a6ff;color:#58a6ff;">user (~/.config)</span>
+          <span class="scope-badge" style="border-color:#3fb950;color:#3fb950;">project (.mcp.json)</span>
+          <span class="scope-badge" style="border-color:#8b949e;color:#8b949e;">local (临时)</span>
+          <span class="scope-badge" style="border-color:#8b949e;color:#8b949e;">dynamic (运行时)</span>
+        </div>
+      </div>
+
+      <div class="mcp-section">
+        <h3>工具适配流程</h3>
+        <div style="font-size:13px;line-height:1.7;color:var(--muted);">
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="background:var(--surface2);padding:10px 14px;border-radius:6px;border-left:3px solid var(--accent);">
+              <strong style="color:var(--text);">1. MCP Server → Tool Schema</strong><br/>
+              client.ts 读取 MCP Server 的 tools/list，将每个工具的 JSON Schema 转为内部 <code>Tool</code> 接口
+            </div>
+            <div style="background:var(--surface2);padding:10px 14px;border-radius:6px;border-left:3px solid var(--accent);">
+              <strong style="color:var(--text);">2. MCPTool 包装</strong><br/>
+              每个外部工具被包装为 <code>MCPTool</code> 实例，携带 serverId 和权限配置
+            </div>
+            <div style="background:var(--surface2);padding:10px 14px;border-radius:6px;border-left:3px solid var(--accent);">
+              <strong style="color:var(--text);">3. 注入工具注册表</strong><br/>
+              <code>getMcpToolsCommandsAndResources()</code> 将所有 MCP 工具合并到 <code>getTools()</code> 返回列表
+            </div>
+            <div style="background:var(--surface2);padding:10px 14px;border-radius:6px;border-left:3px solid var(--accent);">
+              <strong style="color:var(--text);">4. 权限检查</strong><br/>
+              工具调用前通过 <code>ToolPermissionContext</code> 检查 allow/deny/ask 规则
+            </div>
+            <div style="background:var(--surface2);padding:10px 14px;border-radius:6px;border-left:3px solid var(--accent);">
+              <strong style="color:var(--text);">5. OAuth 认证</strong><br/>
+              支持 OAuth 2.0 flow，client.ts 管理 token 刷新，HTTPTransport 自动注入 Authorization header
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mcp-section">
+        <h3>Resources & Prompts</h3>
+        <div style="font-size:13px;color:var(--muted);line-height:1.6;">
+          除工具外，MCP 还支持 <strong style="color:var(--text);">Resources</strong>（只读文件/数据）和 <strong style="color:var(--text);">Prompts</strong>（提示模板）。
+          Resources 通过 <code>resources/list</code> 和 <code>resources/read</code> 协议获取；
+          Prompts 通过 <code>prompts/list</code> 和 <code>prompts/get</code> 获取，可作为 slash command 注入。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- PAGE 6: COMPACT                                              -->
+<!-- ============================================================ -->
+<div id="page-compact" class="page">
+  <div class="section-title">🗜️ <span>上下文压缩策略</span></div>
+  <div class="compact-diagram">
+
+    <div class="compact-strategy">
+      <div class="cs-icon">📊</div>
+      <div>
+        <h3>autoCompact — 阈值触发压缩</h3>
+        <p>监控 token 数量，当达到模型上下文窗口的阈值时自动触发压缩。最常用的主策略，对用户透明。</p>
+        <div class="cs-file">src/services/compact/autoCompact.ts</div>
+      </div>
+    </div>
+
+    <div class="compact-strategy">
+      <div class="cs-icon">🏗️</div>
+      <div>
+        <h3>compact — 主压缩逻辑</h3>
+        <p>61KB 的主压缩模块，实现完整的消息历史摘要算法。将历史对话压缩为结构化摘要，保留关键信息。支持自定义压缩级别和保留策略（最近 N 轮消息不压缩）。</p>
+        <div class="cs-file">src/services/compact/compact.ts · 61KB</div>
+      </div>
+    </div>
+
+    <div class="compact-strategy">
+      <div class="cs-icon">⚡</div>
+      <div>
+        <h3>microCompact — 轻量级压缩</h3>
+        <p>针对小型上下文的快速压缩。仅对工具调用结果进行精简，减少冗余输出内容，保留结构化数据。</p>
+        <div class="cs-file">src/services/compact/microCompact.ts</div>
+      </div>
+    </div>
+
+    <div class="compact-strategy">
+      <div class="cs-icon">✂️</div>
+      <div>
+        <h3>snipCompact — 智能截断 <span style="font-size:11px;background:#f7816633;color:#f78166;padding:2px 6px;border-radius:4px;margin-left:8px;">Feature-Gated</span></h3>
+        <p>基于语义重要性的智能截断策略。识别并保留高价值消息（用户问题、关键结论、工具错误），截断低价值内容（冗长的工具输出、重复信息）。</p>
+        <div class="cs-file">src/services/compact/snipCompact.ts</div>
+      </div>
+    </div>
+
+    <div class="compact-strategy">
+      <div class="cs-icon">🔄</div>
+      <div>
+        <h3>reactiveCompact — 响应式压缩 <span style="font-size:11px;background:#f7816633;color:#f78166;padding:2px 6px;border-radius:4px;margin-left:8px;">Feature-Gated</span></h3>
+        <p>基于运行时信号的动态压缩。当检测到特定事件（如 API 错误 429、内存压力、连续工具调用失败）时立即触发压缩，保障系统稳定性。</p>
+        <div class="cs-file">src/services/compact/reactiveCompact.ts</div>
+      </div>
+    </div>
+
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;margin-top:20px;">
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:12px;">压缩决策流程</h3>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);">
+        <div style="display:flex;align-items:center;gap:8px;"><span style="color:var(--accent);font-weight:600;">①</span> query loop 每轮调用 autoCompact 监控 token 数</div>
+        <div style="display:flex;align-items:center;gap:8px;"><span style="color:var(--accent);font-weight:600;">②</span> token 超阈值 → 选择压缩策略（compact / micro / snip）</div>
+        <div style="display:flex;align-items:center;gap:8px;"><span style="color:var(--accent);font-weight:600;">③</span> 构建摘要提示，发送给 LLM 生成压缩后的消息历史</div>
+        <div style="display:flex;align-items:center;gap=8px;"><span style="color:var(--accent);font-weight:600;">④</span> 替换 messages 数组，继续 query loop（用户无感知）</div>
+        <div style="display:flex;align-items:center;gap:8px;"><span style="color:var(--accent);font-weight:600;">⑤</span> reactiveCompact 作为保底方案，在异常情况下强制触发</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Tab switching
+  function switchTab(id) {
+    document.querySelectorAll('.tab').forEach((t,i) => {
+      const ids = ['overview','flow','tools','structs','mcp','compact'];
+      t.classList.toggle('active', ids[i] === id);
+    });
+    document.querySelectorAll('.page').forEach(p => {
+      p.classList.toggle('active', p.id === 'page-' + id);
+    });
+  }
+
+  // Module details data
+  const details = {
+    main: {
+      icon: '🚀', name: 'main.tsx', file: 'src/main.tsx · 4684 行 · 789KB',
+      desc: '程序唯一入口，通过 Commander.js 解析 CLI 参数，执行并行预取优化（MDM 读取 / Keychain 预加载 / GrowthBook 初始化），然后根据运行模式路由到 REPL、SDK、Bridge 或 Coordinator。',
+      resp: ['CLI 参数解析（Commander.js）', '并行预取优化（profileCheckpoint → startMdmRawRead → startKeychainPrefetch）', '模式路由：launchRepl() / print / SDK / bridge / coordinator', '调用 getTools() / getCommands() / getMcpToolsCommandsAndResources()'],
+      api:  ['init() from entrypoints/init.ts', 'launchRepl() for REPL mode', 'QueryEngine.submitMessage() for SDK mode', 'feature() from bun:bundle for DCE']
+    },
+    replLauncher: {
+      icon: '🖥️', name: 'replLauncher.tsx', file: 'src/replLauncher.tsx · 23 行',
+      desc: '轻量级懒加载入口，使用 React/Ink 框架渲染终端 UI。懒加载 App 和 REPL 组件，渲染 <App><REPL /></App> 树。',
+      resp: ['懒加载 App 和 REPL 组件', '渲染 React/Ink 终端 UI', '包裹 AppState Provider'],
+      api:  ['App from components/App.tsx', 'REPL component', 'React/Ink render()']
+    },
+    queryEngine: {
+      icon: '📡', name: 'QueryEngine.ts', file: 'src/QueryEngine.ts · 1296 行 · 47KB',
+      desc: 'SDK / 无头模式的入口，拥有完整会话生命周期（messages、usage、权限拒绝统计）。submitMessage() 是 AsyncGenerator，向调用方 yield SDKMessage 流。',
+      resp: ['持有会话状态（messages、usageAccumulator）', 'submitMessage() AsyncGenerator 接口', '追踪工具权限拒绝并上报', '支持多轮对话（追加消息历史）'],
+      api:  ['query.ts query() as inner loop', 'QueryEngineConfig type', 'SDKMessage / SDKResultMessage types', 'ToolPermissionContext management']
+    },
+    init: {
+      icon: '⚙️', name: 'init.ts', file: 'src/entrypoints/init.ts · 341 行',
+      desc: '程序初始化模块，处理配置验证、安全环境变量过滤、CA 证书加载、优雅关闭注册、策略限制、远程托管配置下发和 Telemetry 懒加载（~400KB OpenTelemetry）。',
+      resp: ['配置验证', 'Safe env vars 过滤', 'CA 证书加载', '优雅关闭注册', '企业策略限制', 'OpenTelemetry 懒加载初始化'],
+      api:  ['config validation APIs', 'remote managed settings', 'telemetry providers (lazy ~400KB)', 'graceful shutdown handlers']
+    },
+    query: {
+      icon: '♾️', name: 'query.ts', file: 'src/query.ts · 1730 行 · 69KB — 架构核心',
+      desc: 'Agent Loop 的实现核心。query() 是 AsyncGenerator，yield StreamEvent | Message | Terminal。queryLoop() 维护可变 State，while(true) 循环：streamQuery() → runTools() → 检查停止条件 → 继续或退出。',
+      resp: ['实现 while(true) Agent Loop', 'yield StreamEvent / Message / Terminal 事件', '维护 mutable State（messages、toolCalls）', '检查 maxTurns / taskBudget / stop_reason 停止条件', '协调 LLM 调用和工具执行'],
+      api:  ['claude.ts streamQuery()', 'toolOrchestration.ts runTools()', 'QueryParams type input', 'QueryChainTracking for recursion']
+    },
+    toolOrc: {
+      icon: '🎛️', name: 'toolOrchestration.ts', file: 'src/services/tools/toolOrchestration.ts · 189 行',
+      desc: '工具编排引擎。partitionToolCalls() 将工具调用分批（只读批并发、写工具串行），runTools() 执行分批结果并汇总。最大并发数默认 10。',
+      resp: ['partitionToolCalls() 分批逻辑', '只读工具并发执行（max 10）', '写入工具串行执行', 'runTools() 结果聚合'],
+      api:  ['Tool.readOnly flag', 'CLAUDE_CODE_MAX_TOOL_USE_CONCURRENCY env', 'ToolUseContext passed to each tool', 'Promise.all() for concurrent batch']
+    },
+    toolTs: {
+      icon: '📐', name: 'Tool.ts', file: 'src/Tool.ts · 793 行 · 30KB',
+      desc: '工具系统的中央类型定义文件。定义 ToolUseContext（传入每个工具调用的超大上下文对象）、ToolPermissionContext（权限检查配置）、QueryChainTracking（递归追踪）等核心类型。',
+      resp: ['ToolUseContext 类型定义', 'ToolPermissionContext 权限类型', 'QueryChainTracking 递归追踪类型', 'Tool 接口（name/description/inputSchema/call）'],
+      api:  ['Used by ALL tools as input type', 'AppState integration via getAppState/setAppState', 'AbortController for cancellation', 'agentId for multi-agent tracking']
+    },
+    commands: {
+      icon: '⌨️', name: 'commands.ts', file: 'src/commands.ts · 755 行 · 25KB',
+      desc: 'Slash 命令注册表，约 50 个命令（/help、/clear、/compact、/exit 等）。COMMANDS 是 memoized，读取配置按需返回。内部命令通过 DCE 从外部构建中移除。feature-gated 命令包括 /proactive、/bridge、/voice、/ultraplan。',
+      resp: ['注册 ~50 个 slash 命令', 'COMMANDS memoized 读取配置', 'INTERNAL_ONLY_COMMANDS DCE 移除', 'Feature-gated 命令条件包含'],
+      api:  ['feature() from bun:bundle', 'Command type interface', 'Config reads at call time', 'REPL auto-complete integration']
+    },
+    tools: {
+      icon: '🧰', name: 'tools.ts', file: 'src/tools.ts · 390 行 · 17KB',
+      desc: '工具注册表。getAllBaseTools() 返回 30+ 工具，通过 feature flag 条件包含。getTools(permissionContext) 过滤 deny 规则和 simple 模式。',
+      resp: ['getAllBaseTools() 返回全量工具列表', 'getTools() 按权限过滤', 'feature flag 条件包含工具', 'MCP 工具注入支持'],
+      api:  ['feature() DCE flags', 'ToolPermissionContext filter', 'MCPTool integration', 'AgentTool / SkillTool / BashTool 等']
+    },
+    context: {
+      icon: '📋', name: 'context.ts', file: 'src/context.ts · 190 行 · 6KB',
+      desc: '构建 LLM 的 system/user 上下文。读取 git status（branch、status、log）、CLAUDE.md 文件、memory 文件。结果 memoized，在 system prompt 注入变更时清除缓存。',
+      resp: ['构建 git 上下文（branch/status/log）', '读取 CLAUDE.md 配置文件', '读取 memory 文件', 'Memoize 上下文缓存'],
+      api:  ['git CLI calls', 'fs.readFile for CLAUDE.md', 'systemPrompt injection change detection', 'User context string output']
+    },
+    claude: {
+      icon: '🤖', name: 'claude.ts', file: 'src/services/api/claude.ts · 3420 行 · 126KB',
+      desc: 'Anthropic SDK 的封装层。streamQuery() 执行流式 LLM 调用，处理 beta 头（EFFORT、FAST_MODE、PROMPT_CACHING_SCOPE、STRUCTURED_OUTPUTS、TASK_BUDGETS）、token 预算管理和提示缓存优化。',
+      resp: ['streamQuery() 流式 LLM 调用', 'Beta 头管理（6+ 实验特性）', 'Token 预算管理', '提示缓存优化（prompt caching）', '错误分类和重试'],
+      api:  ['Anthropic SDK anthropic-ai/sdk', 'beta headers feature detection', 'Token budget getCurrentTurnTokenBudget()', 'Error categorization']
+    },
+    mcp: {
+      icon: '🔌', name: 'MCP Client', file: 'src/services/mcp/client.ts · 3349 行 · 120KB',
+      desc: '管理所有 MCP Server 连接（stdio/SSE/HTTP/WS/SDK 五种传输协议）。适配 MCP 工具到内部 Tool 接口，处理 OAuth 认证，管理资源和 Prompts。',
+      resp: ['管理 5 种传输协议连接', '工具适配（MCP → Tool interface）', 'OAuth 2.0 认证流程', '7 种配置作用域管理', 'Resources / Prompts 处理'],
+      api:  ['getMcpToolsCommandsAndResources()', 'MCPTool wrapper class', 'OAuth token management', 'MCP protocol tools/list + tools/call']
+    },
+    compact: {
+      icon: '🗜️', name: 'Compact Services', file: 'src/services/compact/ · 11 files',
+      desc: '5 种上下文压缩策略：autoCompact（阈值监控）、compact（主逻辑 61KB）、microCompact（轻量）、snipCompact（语义截断，feature-gated）、reactiveCompact（事件驱动，feature-gated）。',
+      resp: ['5 种压缩策略互补配合', '监控 token 使用量', '生成消息历史摘要', 'Feature-gated 高级压缩策略'],
+      api:  ['autoCompact monitors query loop', 'compact.ts main LLM summarization', 'snipCompact semantic importance scoring', 'reactiveCompact event triggers']
+    },
+    coordinator: {
+      icon: '🧑‍✈️', name: 'Coordinator Mode', file: 'src/coordinator/coordinatorMode.ts · 370 行',
+      desc: '多 Agent 编排模式。通过环境变量 + feature flag 激活，定义 4 阶段 SystemPrompt（Research/Synthesis/Implementation/Verification），Worker 结果以 XML <task-notification> 注入。',
+      resp: ['4 阶段工作流 SystemPrompt', 'Worker 任务派发（AgentTool）', 'XML task-notification 接收', 'scratchpad 目录协调', '注入 Worker 工具上下文'],
+      api:  ['CLAUDE_CODE_COORDINATOR_MODE env', 'COORDINATOR_MODE feature flag', 'AgentTool for worker spawning', 'QueryChainTracking depth tracking']
+    },
+    bridge: {
+      icon: '🌉', name: 'Bridge System', file: 'src/bridge/ · bridgeMain.ts + replBridge.ts',
+      desc: 'Remote Control 模式，连接 claude.ai web UI 和本地 CLI。bridgeMain 管理多会话，轮询后端 API，spawn 本地进程。replBridge 处理 WebSocket 双向通信，支持权限决策回传。',
+      resp: ['多会话管理', '后端 API 指数退避轮询', 'WebSocket 双向通信', '3 种 spawn 模式（single/worktree/same-dir）', '权限决策代理'],
+      api:  ['bridgeMain: sessionRunner.ts', 'replBridge: ReplBridgeHandle', 'BridgeConfig / WorkSecret types', 'backoff: 2s→120s→600s give-up']
+    },
+    skills: {
+      icon: '💡', name: 'Skills System', file: 'src/skills/bundled/index.ts · 80 行',
+      desc: '内置技能注册系统。initBundledSkills() 注册 10+ 预置技能（updateConfig、keybindings、verify、debug、remember、simplify 等），通过 SkillTool 执行。Feature-gated 技能：dream、hunter、loop、scheduleRemoteAgents。',
+      resp: ['注册 10+ bundled skills', 'SkillTool 执行入口', 'Feature-gated 技能条件包含', '用户扩展 skill 加载支持'],
+      api:  ['initBundledSkills() at startup', 'SkillTool handler', 'feature() KAIROS/AGENT_TRIGGERS flags', 'Plugins system scaffold']
+    },
+    appState: {
+      icon: '⚛️', name: 'AppState', file: 'src/state/AppState.tsx + AppStateStore.ts',
+      desc: 'React Context Provider，包裹 AppStoreContext + MailboxProvider + VoiceProvider，是 UI 单一状态源。包含 settings、permissionContext、speculationState、coordinatorTaskIndex 等全 UI 状态。',
+      resp: ['单一 UI 状态源（Single Source of Truth）', '防止 Provider 嵌套', 'speculationState 预测执行管理', 'CompletionBoundary 完成边界追踪'],
+      api:  ['AppStoreContext React Context', 'MailboxProvider', 'VoiceProvider', 'SpeculationState type']
+    },
+    bootstrap: {
+      icon: '🌐', name: 'bootstrap/state', file: 'src/bootstrap/state.ts · 1759 行 · 57KB',
+      desc: '进程级全局单例状态（非 React），持有 originalCwd、totalCostUSD、modelUsage、sessionId 以及 OpenTelemetry providers。同时追踪每 turn 的 token 预算和工具执行时长。',
+      resp: ['进程级全局状态单例', 'totalCostUSD 累计费用', 'Turn-scoped metrics（工具/Hook 时长）', 'getCurrentTurnTokenBudget()'],
+      api:  ['globalThis process state', 'OpenTelemetry providers', 'modelUsage per model tracking', 'sessionId for telemetry']
+    },
+    permissions: {
+      icon: '🔐', name: 'Permissions', file: 'src/permissions/ · multiple files',
+      desc: '多模式权限系统。4 种模式：default（询问）、bypass（跳过）、plan（计划模式）、auto（自动允许）。支持 allow/deny/ask 规则列表，精确到工具级别。',
+      resp: ['4 种权限模式管理', 'allow/deny/ask 规则匹配', '工具级权限粒度控制', 'QueryEngine denial tracking'],
+      api:  ['ToolPermissionContext type', 'canUseTool() callback chain', 'alwaysAllow/Deny/Ask rules', 'mode: default|bypass|plan|auto']
+    },
+    plugins: {
+      icon: '🔧', name: 'Plugins System', file: 'src/plugins/bundled/index.ts · 24 行',
+      desc: '用户可切换功能的 Scaffold 架构。initBuiltinPlugins() 当前为空实现，是 Skills 中用户可控部分的未来迁移目标。架构已就位，功能待填充。',
+      resp: ['用户可切换功能 Scaffold', 'initBuiltinPlugins() 空实现', 'Skills 迁移目标容器'],
+      api:  ['Plugin interface (planned)', 'User toggle mechanism (planned)', 'Skills migration target']
+    },
+    telemetry: {
+      icon: '📊', name: 'Telemetry', file: 'src/entrypoints/init.ts + bootstrap/state.ts',
+      desc: 'OpenTelemetry 懒加载（约 400KB），在 init.ts 初始化阶段延迟加载以优化启动时间。bootstrap/state.ts 持有 traceProvider 和 meterProvider，追踪 session、turn、tool 等指标。',
+      resp: ['OpenTelemetry 懒加载（~400KB）', '启动时间优化', 'Session / Turn / Tool 指标追踪', 'traceProvider / meterProvider 管理'],
+      api:  ['OpenTelemetry SDK (lazy import)', 'bootstrap/state.ts global providers', 'sessionId correlation', 'turnToolDurationMs / turnHookDurationMs']
+    }
+  };
+
+  function showDetail(id) {
+    const d = details[id];
+    if (!d) return;
+
+    document.querySelectorAll('.module').forEach(m => m.classList.remove('selected'));
+    event.currentTarget.classList.add('selected');
+
+    document.getElementById('d-icon').textContent = d.icon;
+    document.getElementById('d-name').textContent = d.name;
+    document.getElementById('d-file').textContent = d.file;
+    document.getElementById('d-desc').textContent = d.desc;
+
+    const resp = document.getElementById('d-resp');
+    resp.innerHTML = d.resp.map(r => `<li>${r}</li>`).join('');
+
+    const api = document.getElementById('d-api');
+    api.innerHTML = d.api.map(a => `<li>${a}</li>`).join('');
+
+    const panel = document.getElementById('detail-panel');
+    panel.classList.add('visible');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>
